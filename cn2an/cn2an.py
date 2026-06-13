@@ -22,8 +22,16 @@ class Cn2An(object):
         }
         self.pattern_dict = self.__get_pattern()
         self.ac = An2Cn()
-        self.mode_list = ["strict", "normal", "smart", "direct"]
+        self.mode_list = ["strict", "normal", "smart", "direct", "spoken"]
         self.yjf_pattern = re.compile(fr"^.*?[元圆][{self.all_num}]角([{self.all_num}]分)?$")
+        # spoken 模式：口语金额，单位归一为 元/角/分 后按 元、角、分 三段解析，
+        # 末尾省略单位的数字（tail）会被补成比最后一个显式单位小一级的单位。
+        self.ptn_spoken_money = re.compile(
+            fr"^(?:(?P<yuan>.+?)[元])?"
+            fr"(?:(?P<jiao>[{self.all_num}])[角])?"
+            fr"(?:[零]?(?P<fen>[{self.all_num}])[分])?"
+            fr"(?P<tail>[{self.all_num}]+)?$"
+        )
         self.pattern1 = re.compile(fr"^-?\d+(\.\d+)?[{self.all_unit}]?$")
         self.ptn_all_num = re.compile(f"^[{self.all_num}]+$")
         # "十?" is for special case "十一万三"
@@ -37,7 +45,7 @@ class Cn2An(object):
         """中文数字转阿拉伯数字
 
         :param inputs: 中文数字、阿拉伯数字、中文数字和阿拉伯数字
-        :param mode: strict 严格，normal 正常，smart 智能，direct 直接转化
+        :param mode: strict 严格，normal 正常，smart 智能，direct 直接转化，spoken 口语金额
         :return: 阿拉伯数字
         """
         if inputs is not None and inputs != "":
@@ -61,6 +69,9 @@ class Cn2An(object):
 
             # 特殊转化 廿
             inputs = inputs.replace("廿", "二十")
+
+            if mode == "spoken":
+                return self.__spoken_convert(inputs)
 
             # 检查输入数据是否有效
             sign, integer_data, decimal_data, is_all_num = self.__check_input_data_is_valid(inputs, mode)
@@ -353,3 +364,46 @@ class Cn2An(object):
                 raise ValueError(f"当前为direct模式，输入的数据不在转化范围内：{cn_num}！")
 
         return sign + output_data
+
+    def __spoken_convert(self, data: str) -> Union[int, float]:
+        # 将口语单位归一为制式单位：块/圆 -> 元，毛 -> 角
+        unified = data.replace("块", "元").replace("圆", "元").replace("毛", "角")
+        # 去除“整/正”后缀，如“三十二块整”
+        if unified and unified[-1] in "整正":
+            unified = unified[:-1]
+        # 不含任何金额单位时，按普通数字处理（兼容纯书面化数字）
+        if not any(unit in unified for unit in "元角分"):
+            return self.cn2an(unified, "smart")
+
+        sign = 1
+        if unified[:1] == "负":
+            sign = -1
+            unified = unified[1:]
+
+        result = self.ptn_spoken_money.match(unified)
+        if not result or not any(result.group(g) for g in ("yuan", "jiao", "fen", "tail")):
+            raise ValueError(f"不符合格式的口语金额数据：{data}")
+
+        yuan, jiao, fen, tail = (result.group(g) for g in ("yuan", "jiao", "fen", "tail"))
+
+        # 末尾省略单位的数字补成比最后一个显式单位小一级的单位：
+        # 元后 -> 角(可再带分)，角后 -> 分
+        if tail is not None:
+            if fen is not None or len(tail) > 2 or (jiao is not None and len(tail) > 1):
+                raise ValueError(f"不符合格式的口语金额数据：{data}")
+            if jiao is None:
+                jiao = tail[0]
+                fen = tail[1] if len(tail) == 2 else None
+            else:
+                fen = tail[0]
+
+        total = Decimal(0)
+        if yuan is not None:
+            total += Decimal(str(self.cn2an(yuan, "smart")))
+        if jiao is not None:
+            total += Decimal(NUMBER_CN2AN[jiao]) / 10
+        if fen is not None:
+            total += Decimal(NUMBER_CN2AN[fen]) / 100
+
+        output = int(total) if jiao is None and fen is None else float(total)
+        return sign * output

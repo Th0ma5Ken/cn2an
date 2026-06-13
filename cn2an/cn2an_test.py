@@ -161,6 +161,41 @@ class Cn2anTest(unittest.TestCase):
             "012": "012",
         }
 
+        self.spoken_data_dict = {
+            # 口语化金额
+            "三毛五": 0.35,
+            "十块五": 10.5,
+            "十块五毛": 10.5,
+            "三十二块五": 32.5,
+            "三十二块五毛": 32.5,
+            "十块五毛三": 10.53,
+            "五毛": 0.5,
+            "三毛": 0.3,
+            "五分": 0.05,
+            "十块零五分": 10.05,
+            "十块": 10,
+            "两块五": 2.5,
+            "负十块五": -10.5,
+            # 书面化金额
+            "三百五十八元": 358,
+            "三百五十八元五角": 358.5,
+            "三百五十八元五角八分": 358.58,
+            "壹拾壹元壹角壹分": 11.11,
+            # 书面语金额与口语化金额混合
+            "三元五毛": 3.5,
+            "十块五角": 10.5,
+            "十块五角三分": 10.53,
+            "三百五十八元五毛": 358.5,
+            # 大写金额（混合）口语化金额
+            "叁仟贰佰捌拾伍元伍角": 3285.5,
+            "叁拾贰块伍": 32.5,
+            "叁块伍毛": 3.5,
+            "叁块伍毛伍": 3.55,
+            # 古语 / 后缀
+            "廿块": 20,
+            "三十二块整": 32,
+        }
+
         self.error_smart_datas = [
             "10.1万零100",
             "10..1万",
@@ -193,6 +228,15 @@ class Cn2anTest(unittest.TestCase):
         self.error_strict_datas.extend(self.error_normal_datas)
         self.error_strict_datas.extend(list(self.normal_data_dict.keys()))
 
+        self.error_spoken_datas = [
+            "块",          # 仅有单位，缺少数字
+            "毛",
+            "元",
+            "十块五分三",  # 分已显式，仍有省略单位的尾随数字
+            "十块五六七",  # 省略单位的尾随数字超过两位
+            "十块五角六七",  # 角已显式，尾随数字超过一位
+        ]
+
         # 不可修改位置
         self.normal_data_dict.update(self.strict_data_dict)
         self.smart_data_dict.update(self.normal_data_dict)
@@ -215,6 +259,10 @@ class Cn2anTest(unittest.TestCase):
         for direct_item in self.direct_data_dict.keys():
             self.assertEqual(self.ca.cn2an(direct_item, "direct"),
                              self.direct_data_dict[direct_item])
+
+        for spoken_item in self.spoken_data_dict.keys():
+            self.assertEqual(self.ca.cn2an(spoken_item, "spoken"),
+                             self.spoken_data_dict[spoken_item])
 
         for error_strict_item in self.error_strict_datas:
             try:
@@ -239,6 +287,14 @@ class Cn2anTest(unittest.TestCase):
                 self.assertEqual(type(e), ValueError)
             else:
                 raise Exception(f'ValueError not raised: {error_smart_item}')
+
+        for error_spoken_item in self.error_spoken_datas:
+            try:
+                self.ca.cn2an(error_spoken_item, "spoken")
+            except ValueError as e:
+                self.assertEqual(type(e), ValueError)
+            else:
+                raise Exception(f'ValueError not raised: {error_spoken_item}')
 
 
 if __name__ == '__main__':
