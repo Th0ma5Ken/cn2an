@@ -22,7 +22,7 @@ class Cn2An(object):
         }
         self.pattern_dict = self.__get_pattern()
         self.ac = An2Cn()
-        self.mode_list = ["strict", "normal", "smart", "direct"]
+        self.mode_list = ["strict", "normal", "smart", "direct", "colloquial"]
         self.yjf_pattern = re.compile(fr"^.*?[元圆][{self.all_num}]角([{self.all_num}]分)?$")
         self.pattern1 = re.compile(fr"^-?\d+(\.\d+)?[{self.all_unit}]?$")
         self.ptn_all_num = re.compile(f"^[{self.all_num}]+$")
@@ -61,6 +61,11 @@ class Cn2An(object):
 
             # 特殊转化 廿
             inputs = inputs.replace("廿", "二十")
+
+            # 口语化金额预处理：块→元，毛→角，补全省略单位
+            if mode == "colloquial":
+                inputs = self.__colloquial_preprocess(inputs)
+                mode = "normal"
 
             # 检查输入数据是否有效
             sign, integer_data, decimal_data, is_all_num = self.__check_input_data_is_valid(inputs, mode)
@@ -133,6 +138,38 @@ class Cn2An(object):
         for n in num:
             cn_num += NUMBER_LOW_AN2CN[int(n)]
         return cn_num
+
+    def __colloquial_preprocess(self, inputs: str) -> str:
+        """口语化金额预处理：将口语单位转为标准单位，并补全省略的单位"""
+        # 口语单位 → 标准单位
+        inputs = inputs.replace("块", "元").replace("毛", "角")
+
+        # 只有角/分没有元时，补"零元"前缀（如"三毛五"→"零元三角五"）
+        if ("角" in inputs or "分" in inputs) and "元" not in inputs and "圆" not in inputs:
+            inputs = "零元" + inputs
+
+        # 移除元与小数部分之间的连接"零"（如"十元零五角"→"十元五角"）
+        inputs = re.sub(
+            fr"([元圆])零([{self.all_num}])(角|$)",
+            r"\1\2\3",
+            inputs
+        )
+
+        # 处理省略角的情况：十元五 → 十元五角
+        inputs = re.sub(
+            fr"([元圆])([{self.all_num}])$",
+            r"\1\2角",
+            inputs
+        )
+
+        # 处理省略分的情况：三角五 → 三角五分
+        inputs = re.sub(
+            fr"(角)([{self.all_num}])$",
+            r"\1\2分",
+            inputs
+        )
+
+        return inputs
 
     def __smart_number_convert(self, num: str) -> str:
         if len(num) > 1 and num[0] == "0":

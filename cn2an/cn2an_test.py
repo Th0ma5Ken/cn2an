@@ -161,6 +161,34 @@ class Cn2anTest(unittest.TestCase):
             "012": "012",
         }
 
+        self.colloquial_data_dict = {
+            # 纯口语化金额
+            "三毛五": 0.35,
+            "五毛": 0.5,
+            "十块五": 10.5,
+            "十块五毛": 10.5,
+            "一块五毛二": 1.52,
+            "一百二十三块四毛五": 123.45,
+            "一千零五块三毛": 1005.3,
+            "十块零五毛": 10.5,
+            "三块二": 3.2,
+            # 书面语 + 口语混合
+            "三元五毛": 3.5,
+            "一百二十三块五角": 123.5,
+            "五十元五毛": 50.5,
+            # 大写金额 + 口语混合
+            "壹拾块伍毛": 10.5,
+            "叁佰伍拾块贰毛": 350.2,
+            "伍块伍毛": 5.5,
+            # 书面化金额（colloquial 模式下兼容）
+            "三百五十八元": 358,
+            "十元五角": 10.5,
+            # 大写金额（colloquial 模式下兼容）
+            "壹拾壹元壹角": 11.1,
+            "玖仟陆佰陆拾伍圆壹角捌分": 9665.18,
+            "壹佰捌拾壹圆柒角": 181.7,
+        }
+
         self.error_smart_datas = [
             "10.1万零100",
             "10..1万",
@@ -215,6 +243,10 @@ class Cn2anTest(unittest.TestCase):
         for direct_item in self.direct_data_dict.keys():
             self.assertEqual(self.ca.cn2an(direct_item, "direct"),
                              self.direct_data_dict[direct_item])
+
+        for colloquial_item in self.colloquial_data_dict.keys():
+            self.assertEqual(self.ca.cn2an(colloquial_item, "colloquial"),
+                             self.colloquial_data_dict[colloquial_item])
 
         for error_strict_item in self.error_strict_datas:
             try:
